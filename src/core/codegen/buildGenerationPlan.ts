@@ -1,24 +1,27 @@
 import path from "node:path";
 
-import type { FilePlan, NormalizedGenerateOptions, ProtoService } from "../../types/index.js";
+import type {
+  FilePlan,
+  NormalizedGenerateOptions,
+  ServiceModel,
+} from "../../types/index.js";
 import { renderBufGenTemplate } from "../templates/bufGenTemplate.js";
-import { renderCreateClientTemplate } from "../templates/createClientTemplate.js";
-import { renderIndexTemplate } from "../templates/indexTemplate.js";
-import { renderOutputReadmeTemplate } from "../templates/outputReadmeTemplate.js";
-import { renderPluginTemplate } from "../templates/pluginTemplate.js";
-import { renderUseServiceTemplate } from "../templates/useServiceTemplate.js";
-import { replaceProtoExtension } from "../utils/paths.js";
+import { generateClientFactory } from "./generators/generateClientFactory.js";
+import { generateComposable } from "./generators/generateComposable.js";
+import { generateIndex } from "./generators/generateIndex.js";
+import { generatePluginHelper } from "./generators/generatePluginHelper.js";
+import { generateReadme } from "./generators/generateReadme.js";
+import { generateTransport } from "./generators/generateTransport.js";
 
 export interface GenerationPlan {
   filePlans: FilePlan[];
-  expectedProtoArtifactPaths: string[];
   protoOutDir: string;
   nuxtOutDir: string;
   bufGenConfigPath: string;
 }
 
 export function buildGenerationPlan(
-  services: ProtoService[],
+  services: ServiceModel[],
   options: NormalizedGenerateOptions,
 ): GenerationPlan {
   const protoOutDir = path.join(options.outDir, "generated", "proto");
@@ -32,39 +35,34 @@ export function buildGenerationPlan(
     },
     ...services.flatMap((service) => [
       {
-        path: path.join(nuxtOutDir, `create${service.name}Client.ts`),
-        contents: renderCreateClientTemplate(service, nuxtOutDir, protoOutDir),
+        path: path.join(nuxtOutDir, service.factoryFileName),
+        contents: generateClientFactory(service, nuxtOutDir, protoOutDir),
       },
       {
-        path: path.join(nuxtOutDir, `use${service.name}.ts`),
-        contents: renderUseServiceTemplate(service),
+        path: path.join(nuxtOutDir, service.composableFileName),
+        contents: generateComposable(service),
       },
     ]),
     {
+      path: path.join(nuxtOutDir, "transport.ts"),
+      contents: generateTransport(),
+    },
+    {
       path: path.join(nuxtOutDir, "plugin.ts"),
-      contents: renderPluginTemplate(services),
+      contents: generatePluginHelper(services),
     },
     {
       path: path.join(nuxtOutDir, "index.ts"),
-      contents: renderIndexTemplate(services),
+      contents: generateIndex(services),
     },
     {
       path: path.join(options.outDir, "README.md"),
-      contents: renderOutputReadmeTemplate(services, options.baseUrl),
+      contents: generateReadme(services, options.baseUrl),
     },
   ];
 
-  const expectedProtoArtifactPaths = Array.from(
-    new Set(
-      services.map((service) =>
-        path.join(protoOutDir, replaceProtoExtension(service.relativeProtoPath)),
-      ),
-    ),
-  );
-
   return {
     filePlans,
-    expectedProtoArtifactPaths,
     protoOutDir,
     nuxtOutDir,
     bufGenConfigPath,

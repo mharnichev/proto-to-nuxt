@@ -25,4 +25,3 @@ export function indent(value: string, spaces: number): string {
     .map((line) => (line.length > 0 ? `${prefix}${line}` : line))
     .join("\n");
 }
-

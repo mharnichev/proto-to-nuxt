@@ -74,4 +74,3 @@ export function stripProtoComments(source: string): string {
 
   return result;
 }
-

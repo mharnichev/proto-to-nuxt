@@ -11,7 +11,8 @@ export function replaceProtoExtension(relativeProtoPath: string): string {
 export function toImportPath(fromFile: string, toFile: string): string {
   const relativePath = path.relative(path.dirname(fromFile), toFile);
   const posixRelativePath = toPosixPath(relativePath);
-  const withPrefix = posixRelativePath.startsWith(".") ? posixRelativePath : `./${posixRelativePath}`;
+  const withPrefix = posixRelativePath.startsWith(".")
+    ? posixRelativePath
+    : `./${posixRelativePath}`;
   return withPrefix.replace(/\.ts$/u, ".js");
 }
-

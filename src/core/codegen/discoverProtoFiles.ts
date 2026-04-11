@@ -53,4 +53,3 @@ export async function discoverProtoFiles(
     absoluteFilePaths: protoFiles,
   };
 }
-

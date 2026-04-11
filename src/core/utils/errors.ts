@@ -4,4 +4,3 @@ export class ProtoToNuxtError extends Error {
     this.name = "ProtoToNuxtError";
   }
 }
-

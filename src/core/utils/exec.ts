@@ -9,7 +9,8 @@ const currentFile = fileURLToPath(import.meta.url);
 const packageRoot = path.resolve(path.dirname(currentFile), "../../..");
 
 export async function resolveBinaryPath(binaryName: string): Promise<string> {
-  const binaryFileName = process.platform === "win32" ? `${binaryName}.cmd` : binaryName;
+  const binaryFileName =
+    process.platform === "win32" ? `${binaryName}.cmd` : binaryName;
   const candidateRoots = [
     packageRoot,
     path.resolve(packageRoot, ".."),
@@ -32,10 +33,15 @@ export async function runCommand(
   command: string,
   args: string[],
   cwd: string,
+  env?: NodeJS.ProcessEnv,
 ): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     const child = spawn(command, args, {
       cwd,
+      env: {
+        ...process.env,
+        ...env,
+      },
       stdio: "inherit",
     });
 
@@ -49,8 +55,11 @@ export async function runCommand(
         return;
       }
 
-      reject(new ProtoToNuxtError(`Command failed with exit code ${code}: ${command} ${args.join(" ")}`));
+      reject(
+        new ProtoToNuxtError(
+          `Command failed with exit code ${code}: ${command} ${args.join(" ")}`,
+        ),
+      );
     });
   });
 }
-

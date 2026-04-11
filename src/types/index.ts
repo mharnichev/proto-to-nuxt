@@ -1,4 +1,9 @@
-export type RpcKind = "unary" | "server_streaming" | "client_streaming" | "bidi_streaming";
+export type RpcKind =
+  | "unary"
+  | "server_streaming"
+  | "client_streaming"
+  | "bidi_streaming";
+export type WriteStatus = "created" | "overwritten" | "unchanged";
 
 export interface GenerateCommandOptions {
   proto?: string;
@@ -19,6 +24,7 @@ export interface ProtoToNuxtConfigFile {
 }
 
 export interface NormalizedGenerateOptions {
+  cwd: string;
   protoPath: string;
   outDir: string;
   baseUrl: string;
@@ -51,3 +57,37 @@ export interface FilePlan {
   contents: string;
 }
 
+export interface RpcMethodModel {
+  name: string;
+  methodKind: RpcKind;
+  requestType: string;
+  responseType: string;
+  clientPropertyName: string;
+  asyncDataHelperName: string;
+  typePrefix: string;
+}
+
+export interface ServiceModel {
+  name: string;
+  packageName: string | null;
+  filePath: string;
+  relativeProtoPath: string;
+  generatedModulePath: string;
+  factoryName: string;
+  factoryFileName: string;
+  composableName: string;
+  composableFileName: string;
+  clientTypeName: string;
+  methods: RpcMethodModel[];
+}
+
+export interface WriteManifestEntry {
+  path: string;
+  status: WriteStatus;
+}
+
+export interface WriteManifestSummary {
+  created: number;
+  overwritten: number;
+  unchanged: number;
+}
