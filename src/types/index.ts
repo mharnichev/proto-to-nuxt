@@ -3,7 +3,8 @@ export type RpcKind =
   | "server_streaming"
   | "client_streaming"
   | "bidi_streaming";
-export type WriteStatus = "created" | "overwritten" | "unchanged";
+export type PlannedWriteStatus = "created" | "overwritten" | "unchanged";
+export type WriteStatus = PlannedWriteStatus | "skipped";
 
 export interface GenerateCommandOptions {
   proto?: string;
@@ -83,11 +84,27 @@ export interface ServiceModel {
 
 export interface WriteManifestEntry {
   path: string;
-  status: WriteStatus;
+  plannedStatus: PlannedWriteStatus;
 }
 
-export interface WriteManifestSummary {
+export interface WriteResult {
+  path: string;
+  status: WriteStatus;
+  plannedStatus: PlannedWriteStatus;
+}
+
+export interface WriteResultSummary {
   created: number;
   overwritten: number;
   unchanged: number;
+  skipped: number;
+}
+
+export interface GeneratePipelineContext {
+  options: NormalizedGenerateOptions;
+  protoRoot: string;
+  absoluteFilePaths: string[];
+  services: ProtoService[];
+  serviceModels: ServiceModel[];
+  filePlans: FilePlan[];
 }

@@ -2,9 +2,14 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { discoverProtoFiles } from "../src/core/codegen/discoverProtoFiles.js";
+import { ProtoParserError } from "../src/core/parser/errors.js";
 import { extractRpcMethods } from "../src/core/parser/extractRpcMethods.js";
 import { extractServices } from "../src/core/parser/extractServices.js";
-import { parseProtoFile } from "../src/core/parser/protoParser.js";
+import {
+  parseProtoFile,
+  parseProtoFiles,
+} from "../src/core/parser/protoParser.js";
 import { stripProtoComments } from "../src/core/parser/stripComments.js";
 
 describe("proto parser", () => {
@@ -72,5 +77,41 @@ describe("proto parser", () => {
 
     expect(services.map((service) => service.name)).toEqual(["ExampleService"]);
     expect(methods.map((method) => method.name)).toEqual(["Ping"]);
+  });
+
+  it("returns an empty list for proto files with no services", async () => {
+    const protoFile = path.resolve("fixtures/no-services.proto");
+    const services = await parseProtoFile(protoFile, path.dirname(protoFile));
+
+    expect(services).toEqual([]);
+  });
+
+  it("parses multiple proto files under one proto root deterministically", async () => {
+    const discovery = await discoverProtoFiles(
+      path.resolve("fixtures/proto-root"),
+      "**/*.proto",
+    );
+
+    const services = await parseProtoFiles(
+      discovery.absoluteFilePaths,
+      discovery.protoRoot,
+    );
+
+    expect(services.map((service) => service.relativeProtoPath)).toEqual([
+      "team.proto",
+      "user.proto",
+    ]);
+    expect(services.map((service) => service.name)).toEqual([
+      "TeamService",
+      "UserService",
+    ]);
+  });
+
+  it("throws a parser error for malformed service blocks", async () => {
+    const protoFile = path.resolve("fixtures/malformed-service.proto");
+
+    await expect(
+      parseProtoFile(protoFile, path.dirname(protoFile)),
+    ).rejects.toBeInstanceOf(ProtoParserError);
   });
 });

@@ -2,31 +2,33 @@
 
 Generate Nuxt-ready gRPC clients from local `.proto` files in seconds.
 
-`proto-to-nuxt` is a local-first CLI for teams using Buf, Connect-ES, and Protobuf-ES who want a frontend-friendly layer for Nuxt 3 and Vue 3 without building their own wrapper stack by hand.
+`proto-to-nuxt` is a local-first CLI that turns Buf / Protobuf-ES / Connect service definitions into a Nuxt 3 friendly client layer you can inspect, type-check, and ship.
 
 ## Problem
 
 gRPC frontend integration is still more painful than it should be.
 
-You usually need to:
+Even with modern Connect tooling, teams usually still need to:
 
-- wire Buf or `protoc-gen-es` generation yourself
-- discover service descriptors and import paths
-- create typed Connect clients
-- hand-write Vue composables for unary RPCs
-- repeat the same error handling and `useAsyncData()` glue in every project
+- run Protobuf code generation themselves
+- figure out which generated service descriptors to import
+- wire Connect clients manually
+- repeat the same unary `{ data, error }` wrapper pattern
+- hand-build `useAsyncData()` helpers for Nuxt pages and composables
 
 ## Solution
 
-`proto-to-nuxt` generates a clean client layer on top of modern Connect and Protobuf tooling:
+`proto-to-nuxt` generates a thin, readable wrapper layer on top of the modern Connect stack:
 
-- Protobuf-ES artifacts in `generated/proto/`
-- typed client factories in `generated/nuxt/`
-- Nuxt composables with `{ data, error }` wrappers
-- `useAsyncData()` helpers per unary RPC
-- optional Nuxt plugin helper for shared clients
+- `generated/proto/` with `protoc-gen-es` output
+- `generated/nuxt/transport.ts` for shared Connect transport setup
+- `generated/nuxt/create<ServiceName>Client.ts` for typed factories
+- `generated/nuxt/use<ServiceName>.ts` for Nuxt-friendly RPC access
+- `generated/nuxt/helpers.ts` for shared generated helper utilities
+- `generated/nuxt/plugin.ts` for optional shared client injection
+- `generated/nuxt/index.ts` for barrel exports
 
-Everything runs locally on the developer machine. No telemetry, no SaaS backend, no auth or license logic.
+Everything runs locally on the developer machine. No telemetry. No SaaS backend. No auth or license layer.
 
 ## Before / After
 
@@ -60,7 +62,7 @@ const { data: asyncUser } = await api.useGetUserAsyncData("user-123", {
 });
 ```
 
-## Install
+## Installation
 
 ```bash
 pnpm install
@@ -78,6 +80,12 @@ Test:
 
 ```bash
 pnpm test
+```
+
+Lint:
+
+```bash
+pnpm lint
 ```
 
 Generate from the included fixture:
@@ -132,17 +140,27 @@ Example:
 
 CLI flags override config file values.
 
-## Output
+## What Gets Generated
 
-The generator writes:
+Example output tree:
 
-- `generated/proto/` with `protoc-gen-es` output
-- `generated/nuxt/transport.ts` with a shared Connect transport helper
-- `generated/nuxt/create<ServiceName>Client.ts` for typed client factories
-- `generated/nuxt/use<ServiceName>.ts` for Nuxt/Vue-friendly wrappers
-- `generated/nuxt/plugin.ts` for an optional shared-client plugin helper
-- `generated/nuxt/index.ts` as a barrel
-- `README.md` inside the output folder
+```text
+proto-client/
+├── README.md
+├── buf.gen.yaml
+└── generated
+    ├── nuxt
+    │   ├── createGreeterServiceClient.ts
+    │   ├── helpers.ts
+    │   ├── index.ts
+    │   ├── plugin.ts
+    │   ├── transport.ts
+    │   └── useGreeterService.ts
+    └── proto
+        └── greeter_pb.ts
+```
+
+The generated code is intentionally readable and editable. It is generated for humans, not only for machines.
 
 ## Example Generated API
 
@@ -163,9 +181,8 @@ Direct call:
 ```ts
 import { useGreeterService } from "./generated/nuxt/index.js";
 
-const runtimeConfig = useRuntimeConfig();
 const api = useGreeterService({
-  baseUrl: runtimeConfig.public.apiBase,
+  baseUrl: useRuntimeConfig().public.apiBase,
 });
 
 const { data, error } = await api.sayHello({ name: "Ada" });
@@ -180,12 +197,12 @@ const api = useGreeterService({
   baseUrl: useRuntimeConfig().public.apiBase,
 });
 
-const { data, error } = await api.useSayHelloAsyncData("greeter-ada", {
+const { data } = await api.useSayHelloAsyncData("greeter-ada", {
   name: "Ada",
 });
 ```
 
-Optional plugin helper:
+With shared clients:
 
 ```ts
 import { createProtoToNuxtClients } from "./generated/nuxt/index.js";
@@ -197,66 +214,119 @@ const clients = createProtoToNuxtClients({
 const response = await clients.greeterService.sayHello({ name: "Ada" });
 ```
 
-## CLI Experience
+## Dry Run And Force Behavior
 
-The CLI prints a simple step-by-step pipeline:
+The generator compares file contents before writing.
 
-- `✔ resolving proto`
-- `✔ parsing services`
-- `✔ generating wrappers`
-- `✔ generating types`
-- `✔ writing files`
-- `✔ done: created X, updated Y, unchanged Z`
+- unchanged files are left untouched
+- new files are created normally
+- changed files require `--force`
+- `--dry-run` shows what would be created or overwritten without writing
 
-It respects:
+Typical output:
 
-- `--force` to allow overwriting changed generated files
-- `--dry-run` to preview writes
-- content comparison so unchanged files are not rewritten
+```text
+✔ resolving proto
+✔ parsing services
+✔ generating wrappers
+✔ generating types
+✔ writing files
+✔ done: created 8, overwritten 0, unchanged 2, skipped 0
+```
+
+In dry-run mode, writes are reported but not executed:
+
+```text
+[dry-run] would create /path/to/generated/nuxt/helpers.ts
+[dry-run] would overwrite /path/to/generated/nuxt/useUserService.ts
+[dry-run] unchanged /path/to/generated/proto/user_pb.ts
+```
+
+## Parser Behavior And Assumptions
+
+`proto-to-nuxt` uses a pragmatic parser layer for service discovery.
+
+It is designed to handle:
+
+- multiple services in one file
+- multiple proto files under one proto root
+- package declarations
+- comments between RPC methods
+- RPC option blocks
+- unary, client-streaming, server-streaming, and bidi-streaming methods
+
+Current assumptions:
+
+- input `.proto` files are local and valid
+- service blocks are syntactically well-formed
+- generation is focused on service discovery, not full protobuf semantic validation
+
+Malformed service blocks fail with a clear parser error instead of being silently ignored.
+
+## Integration Testing
+
+The repository includes:
+
+- parser tests for multi-service, comments, edge formatting, streaming, empty files, and malformed blocks
+- config merge tests
+- writer behavior tests for unchanged / overwrite / dry-run reporting
+- snapshot tests for generated wrapper output
+- end-to-end generation smoke tests
+- TypeScript consumer smoke-checking against generated output
 
 ## Limitations
 
 The free tier intentionally stays narrow:
 
 - no auth interceptors
-- no retries or caching
-- no stale-while-revalidate layer
-- no SaaS backend
-- no telemetry
+- no retry logic
+- no caching layer
+- no stale-while-revalidate logic
+- no analytics or telemetry
 - no billing or license validation
+- no SaaS backend
 - no remote template hosting
 
-Streaming RPCs are generated as thin wrappers. Unary RPCs get the richer Nuxt DX.
+Streaming RPCs stay intentionally lightweight. Unary RPCs get the richer Nuxt DX.
+
+## Playground / Demo
+
+This repository is prepared for a future `/apps/playground` example app.
+
+Recommended structure:
+
+```text
+apps/
+  playground/
+    app.vue
+    nuxt.config.ts
+    generated/
+```
+
+Example generation target for a future playground:
+
+```bash
+npx proto-to-nuxt generate \
+  --proto ./fixtures/greeter.proto \
+  --out ./apps/playground/generated \
+  --baseUrl http://localhost:8080 \
+  --force
+```
+
+The generator already supports clean output into any target directory, so demo integration can stay separate from the core CLI.
 
 ## Roadmap
 
-- more fixture coverage for nested proto layouts
-- optional generation presets for Nuxt module integration
-- better multi-package proto import ergonomics
-- additional generated helper types for advanced Connect call options
+- example playground app under `/apps/playground`
+- more nested proto import fixtures
+- better multi-package import ergonomics
+- optional Nuxt module integration helpers
 
 ## Development
 
-Install dependencies:
-
 ```bash
 pnpm install
-```
-
-Build:
-
-```bash
 pnpm build
-```
-
-Run tests:
-
-```bash
-pnpm test
-```
-
-Lint:
-
-```bash
 pnpm lint
+pnpm test
 ```

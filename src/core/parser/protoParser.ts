@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 import type { ProtoService } from "../../types/index.js";
 import { replaceProtoExtension, toPosixPath } from "../utils/paths.js";
 import { extractRpcMethods } from "./extractRpcMethods.js";
-import { extractServices } from "./extractServices.js";
+import {
+  assertWellFormedServiceBlocks,
+  extractServices,
+} from "./extractServices.js";
 import { stripProtoComments } from "./stripComments.js";
 
 export async function parseProtoFile(
@@ -21,6 +24,7 @@ export async function parseProtoFile(
   const generatedModulePath = toPosixPath(
     replaceProtoExtension(relativeProtoPath),
   );
+  assertWellFormedServiceBlocks(source);
   const serviceBlocks = extractServices(source);
 
   return serviceBlocks.map((serviceBlock) => ({

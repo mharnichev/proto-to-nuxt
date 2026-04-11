@@ -8,6 +8,7 @@ import type {
 import { renderBufGenTemplate } from "../templates/bufGenTemplate.js";
 import { generateClientFactory } from "./generators/generateClientFactory.js";
 import { generateComposable } from "./generators/generateComposable.js";
+import { generateHelpers } from "./generators/generateHelpers.js";
 import { generateIndex } from "./generators/generateIndex.js";
 import { generatePluginHelper } from "./generators/generatePluginHelper.js";
 import { generateReadme } from "./generators/generateReadme.js";
@@ -46,6 +47,10 @@ export function buildGenerationPlan(
     {
       path: path.join(nuxtOutDir, "transport.ts"),
       contents: generateTransport(),
+    },
+    {
+      path: path.join(nuxtOutDir, "helpers.ts"),
+      contents: generateHelpers(),
     },
     {
       path: path.join(nuxtOutDir, "plugin.ts"),
